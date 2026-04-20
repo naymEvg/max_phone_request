@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Phone Bridge Tester</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: #0f0f0f;
+      color: #e0e0e0;
+      padding: 20px;
+      min-height: 100vh;
+    }
+
+    h1 {
+      font-size: 18px;
+      font-weight: 600;
+      margin-bottom: 8px;
+      color: #fff;
+    }
+
+    .subtitle {
+      font-size: 13px;
+      color: #666;
+      margin-bottom: 24px;
+    }
+
+    button {
+      display: block;
+      width: 100%;
+      padding: 14px;
+      background: #2979ff;
+      color: #fff;
+      font-size: 15px;
+      font-weight: 600;
+      border: none;
+      border-radius: 12px;
+      cursor: pointer;
+      transition: background 0.15s;
+    }
+
+    button:active { background: #1a56cc; }
+    button:disabled { background: #333; color: #666; cursor: default; }
+
+    .log-container {
+      margin-top: 24px;
+    }
+
+    .log-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+    }
+
+    .log-title {
+      font-size: 13px;
+      font-weight: 600;
+      color: #888;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+
+    .clear-btn {
+      font-size: 12px;
+      color: #555;
+      background: none;
+      border: none;
+      cursor: pointer;
+      padding: 0;
+      width: auto;
+      font-weight: 400;
+    }
+    .clear-btn:active { color: #888; background: none; }
+
+    #log {
+      background: #1a1a1a;
+      border: 1px solid #2a2a2a;
+      border-radius: 10px;
+      padding: 12px;
+      font-family: "SF Mono", "Fira Code", monospace;
+      font-size: 12px;
+      line-height: 1.7;
+      min-height: 180px;
+      max-height: 60vh;
+      overflow-y: auto;
+    }
+
+    .log-entry {
+      padding: 3px 0;
+      border-bottom: 1px solid #222;
+      word-break: break-all;
+    }
+    .log-entry:last-child { border-bottom: none; }
+
+    .log-entry .ts  { color: #444; margin-right: 6px; }
+    .log-entry.info .tag   { color: #4fc3f7; }
+    .log-entry.success .tag { color: #66bb6a; }
+    .log-entry.error .tag   { color: #ef5350; }
+    .log-entry.warn .tag    { color: #ffa726; }
+
+    .empty-log {
+      color: #333;
+      font-style: italic;
+      text-align: center;
+      padding-top: 40px;
+    }
+  </style>
+</head>
+<body>
+
+  <h1>📞 Phone Bridge Tester</h1>
+  <p class="subtitle">MAX · window.WebApp.requestContact()</p>
+
+  <button id="requestBtn" onclick="requestPhone()">Запросить номер телефона</button>
+
+  <div class="log-container">
+    <div class="log-header">
+      <span class="log-title">Логи</span>
+      <button class="clear-btn" onclick="clearLog()">Очистить</button>
+    </div>
+    <div id="log">
+      <div class="empty-log">Нажми кнопку выше, чтобы начать тест</div>
+    </div>
+  </div>
+
+  <script>
+    let logContainer = document.getElementById('log');
+    let requestBtn = document.getElementById('requestBtn');
+    let firstLog = true;
+
+    function ts() {
+      const d = new Date();
+      return d.toTimeString().split(' ')[0] + '.' + String(d.getMilliseconds()).padStart(3, '0');
+    }
+
+    function addLog(level, tag, message) {
+      if (firstLog) {
+        logContainer.innerHTML = '';
+        firstLog = false;
+      }
+      const entry = document.createElement('div');
+      entry.className = `log-entry ${level}`;
+      entry.innerHTML = `<span class="ts">${ts()}</span><span class="tag">[${tag}]</span> ${escapeHtml(message)}`;
+      logContainer.appendChild(entry);
+      logContainer.scrollTop = logContainer.scrollHeight;
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function clearLog() {
+      logContainer.innerHTML = '<div class="empty-log">Лог очищен</div>';
+      firstLog = true;
+    }
+
+    function requestPhone() {
+      addLog('info', 'INIT', 'Начинаем запрос номера телефона...');
+
+      // Проверка наличия bridge
+      if (typeof window.WebApp === 'undefined') {
+        addLog('warn', 'BRIDGE', 'window.WebApp не найден — запускаешь вне MAX?');
+        addLog('warn', 'BRIDGE', 'Среда: ' + navigator.userAgent.substring(0, 80));
+      } else {
+        addLog('success', 'BRIDGE', 'window.WebApp обнаружен ✓');
+        addLog('info', 'BRIDGE', 'Доступные методы: ' + Object.keys(window.WebApp).join(', '));
+      }
+
+      if (typeof window.WebApp?.requestContact !== 'function') {
+        addLog('error', 'METHOD', 'window.WebApp.requestContact() недоступен');
+        addLog('warn', 'FALLBACK', 'Завершение: метод отсутствует в текущей среде');
+        return;
+      }
+
+      addLog('info', 'CALL', 'Вызываем window.WebApp.requestContact()...');
+      requestBtn.disabled = true;
+      requestBtn.textContent = 'Ожидание ответа пользователя...';
+
+      const start = Date.now();
+
+      window.WebApp.requestContact()
+        .then(({ phone }) => {
+          const elapsed = Date.now() - start;
+          addLog('success', 'RESOLVE', `Промис resolved за ${elapsed}ms`);
+
+          if (phone) {
+            addLog('success', 'PHONE', `Получен номер: ${phone}`);
+            addLog('info', 'TYPE', `Тип значения: ${typeof phone}`);
+            addLog('info', 'LENGTH', `Длина строки: ${phone.length} символов`);
+            addLog('info', 'FORMAT', phone.startsWith('+') ? 'Формат: +7...' : 'Формат: без плюса');
+          } else {
+            addLog('warn', 'PHONE', 'Поле phone пустое или undefined');
+            addLog('info', 'RAW', 'Полный объект: ' + JSON.stringify({ phone }));
+          }
+        })
+        .catch((err) => {
+          const elapsed = Date.now() - start;
+          addLog('error', 'REJECT', `Промис rejected за ${elapsed}ms`);
+          addLog('error', 'ERR_MSG', 'message: ' + (err?.message ?? 'нет'));
+          addLog('error', 'ERR_CODE', 'code: ' + (err?.error_code ?? err?.code ?? 'нет'));
+          addLog('error', 'ERR_RAW', 'raw: ' + JSON.stringify(err));
+        })
+        .finally(() => {
+          requestBtn.disabled = false;
+          requestBtn.textContent = 'Запросить номер телефона';
+          addLog('info', 'DONE', '─── Сессия завершена ───');
+        });
+    }
+  </script>
+
+</body>
+</html>
